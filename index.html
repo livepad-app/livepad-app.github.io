@@ -13,17 +13,22 @@
 *{box-sizing:border-box}
 html,body{height:100%;margin:0;background:var(--bg);color:var(--fg);font:15px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
 [hidden]{display:none!important}
-#lock,#wait{display:flex;height:100%;align-items:center;justify-content:center;padding:16px}
-.card{background:#252526;border:1px solid var(--bd);border-radius:8px;padding:28px;width:330px;box-shadow:0 8px 30px rgba(0,0,0,.5)}
-.card h1{margin:0 0 4px;font-size:20px;font-weight:600}
+#lock,#wait{position:relative;display:flex;height:100%;align-items:center;justify-content:center;padding:16px;overflow:hidden;background:var(--bg)}
+#lock::before,#wait::before{content:'';position:absolute;inset:-25%;z-index:0;background:radial-gradient(38% 38% at 24% 22%,rgba(127,109,242,.24),transparent 70%),radial-gradient(42% 42% at 80% 82%,rgba(242,109,180,.20),transparent 70%),radial-gradient(34% 34% at 72% 26%,rgba(255,179,109,.13),transparent 70%),radial-gradient(30% 30% at 12% 80%,rgba(109,242,208,.10),transparent 70%);animation:drift 20s ease-in-out infinite}
+@keyframes drift{0%,100%{transform:translate3d(0,0,0) rotate(0deg)}50%{transform:translate3d(3%,-3%,0) rotate(3deg)}}
+.card{position:relative;z-index:1;background:linear-gradient(180deg,#2b2b30,#232327);border:1px solid #3a3a42;border-radius:16px;padding:30px 28px;width:344px;box-shadow:0 16px 48px rgba(0,0,0,.55),0 0 70px rgba(127,109,242,.10);animation:rise .5s ease}
+@keyframes rise{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+.hello{font-size:42px;line-height:1;margin:0 0 12px;animation:bob 3s ease-in-out infinite;filter:drop-shadow(0 6px 16px rgba(242,109,180,.35))}
+.tag{color:var(--mut);font-size:13px;line-height:1.55;margin:0 0 18px}
+.card h1{margin:0 0 8px;font-size:22px;font-weight:700;color:#e7e2ff;letter-spacing:.2px}
 .card p{margin:0 0 16px;color:var(--mut);font-size:13px}
 input{width:100%;background:#1a1a1a;border:1px solid var(--bd);color:var(--fg);border-radius:6px;padding:9px 11px;font-size:14px;outline:none}
 input:focus{border-color:var(--ac)}
 #pw{margin-top:8px}
-button{width:100%;margin-top:12px;background:var(--ac);color:#fff;border:0;border-radius:6px;padding:9px;font-size:14px;font-weight:600;cursor:pointer}
-button:hover{background:var(--ac2)}
-@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
-#wait h1{animation:pulse 1.6s infinite}
+button{width:100%;margin-top:12px;background:linear-gradient(135deg,#7f6df2,#f26db4);color:#fff;border:0;border-radius:10px;padding:11px;font-size:14px;font-weight:600;cursor:pointer;transition:transform .12s ease,box-shadow .12s ease,filter .12s ease}
+button:hover{filter:brightness(1.08);transform:translateY(-1px);box-shadow:0 8px 22px rgba(127,109,242,.32)}
+button:active{transform:translateY(0)}
+@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
 #err{color:#e06c75;font-size:12.5px;margin-top:10px;min-height:16px}
 #app{display:flex;flex-direction:column;height:100%}
 #ed{flex:1;width:100%;outline:0;overflow-y:auto;background:var(--bg);color:var(--fg);padding:32px max(20px,calc(50% - 380px));font:15px/1.7 ui-monospace,"Cascadia Code","JetBrains Mono",Menlo,Consolas,monospace;caret-color:var(--ac2);white-space:pre-wrap;word-break:break-word}
@@ -42,10 +47,12 @@ button:hover{background:var(--ac2)}
 <body>
 <div id="lock">
   <div class="card">
-    <h1>LivePad</h1>
+    <div class="hello">✨</div>
+    <h1>Welcome to LivePad</h1>
+    <p class="tag">a cozy little notepad you share live with a friend. type a room code below, or dream up a fresh one.</p>
     <input id="pw" type="password" placeholder="Room code" autocomplete="off">
-    <button id="go">Open</button>
-    <button id="gen" type="button" style="background:none;border:1px solid var(--bd);color:var(--mut);font-weight:400">Generate room code</button>
+    <button id="go">Open pad</button>
+    <button id="gen" type="button" style="background:none;border:1px solid var(--bd);color:var(--mut);font-weight:400">✨ Generate room code</button>
     <div id="err"></div>
     <p id="adv" style="margin:12px 0 0;font-size:12px;color:var(--mut);cursor:pointer;text-align:center">multiple pads? set a pad name</p>
     <input id="name" placeholder="Pad name (optional)" autocomplete="off" hidden>
@@ -54,10 +61,12 @@ button:hover{background:var(--ac2)}
 </div>
 <div id="wait" hidden>
   <div class="card" style="text-align:center">
-    <h1>Waiting...</h1>
-    <p>Room <b id="wroom"></b> is open. The notepad unlocks when the other side joins.</p>
-    <p id="wcode" style="font:15px/1.6 ui-monospace,Menlo,Consolas,monospace;color:var(--ac2);word-break:break-all;margin:0 0 10px"></p>
-    <button id="cl" type="button" style="background:none;border:1px solid var(--bd);color:var(--mut);font-weight:400;margin-top:0">Copy invite link</button>
+    <div class="hello">🌟</div>
+    <h1>Your room is ready</h1>
+    <p class="tag">share the code or link below — the pad unlocks the moment your friend joins.</p>
+    <p style="margin:0 0 8px;font-size:12px;color:var(--mut)">room <b id="wroom" style="color:var(--ac2)"></b></p>
+    <p id="wcode" style="font:15px/1.6 ui-monospace,Menlo,Consolas,monospace;color:var(--ac2);word-break:break-all;margin:0 0 14px;background:rgba(127,109,242,.12);border:1px solid rgba(127,109,242,.28);border-radius:10px;padding:10px 12px"></p>
+    <button id="cl" type="button" style="background:none;border:1px solid var(--bd);color:var(--mut);font-weight:400;margin-top:0">📋 Copy invite link</button>
     <p id="wst" style="font-size:12px;color:var(--mut)"></p>
     <p id="whint" style="font-size:12px;color:#e0af68" hidden>Still alone after 20s? Make sure the other side opened the same link or typed the code exactly.</p>
     <p id="jr" style="margin:12px 0 0;font-size:12px;color:var(--mut);cursor:pointer">join a different room</p>
