@@ -82,6 +82,16 @@ let lamport=0,lastV=0,lastFrom='',lastBase='',lastPush=null,lastCU=null;
 let clients=new Set(),gatei,hbi,dogi,down=0;
 const myId='lp-'+Math.random().toString(16).slice(2,10);
 const seen=new Set();
+// deletion tombstones: a cut must not resurrect when a stale peer state (QoS0 loss + hi/hb/reconnect
+// re-pushes) still carries the deleted text. survives no-op re-pushes and multiple cuts; expires fast
+// and is cleared the moment we re-type the text, so it never eats content we legitimately re-add.
+let tomb=new Map();const TOMB_TTL=15000,TOMB_MIN=4,TOMB_MAX=40;
+const cnt=(s,r)=>s.split(r).length-1;
+function noteTomb(d,base){if(d.mid!=='')return;const r=base.slice(d.p,base.length-d.s);
+  if(r.length>=TOMB_MIN){tomb.set(r,Date.now()+TOMB_TTL);if(tomb.size>TOMB_MAX)tomb.delete(tomb.keys().next().value)}}
+function detomb(s){const now=Date.now();let out=s;
+  for(const[r,exp]of tomb){if(now>exp){tomb.delete(r);continue}if(out.includes(r))out=out.split(r).join('')}
+  return out}
 const ALLB=['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt','wss://test.mosquitto.org:8081/mqtt'];
 const qb=new URLSearchParams(location.search).get('b');
 const BROKERS=qb&&ALLB.some(u=>u.includes(qb))?ALLB.filter(u=>u.includes(qb)):ALLB;
@@ -220,6 +230,7 @@ async function onMsg(pl){
     if(t===L){}
     else if(L!==B)nd=merge3(B,diffOf(B,L),t,myId,m.from)||(myId>m.from?L:t);
     else if(lastPush&&lastPush.v<=v)nd=merge3(lastPush.base,lastPush.d,t,myId,m.from)||t;
+    nd=detomb(nd);
     if(nd!==L){
       const focused=document.activeElement===ed,pos=focused?caretPos():0,sc=ed.scrollTop;
       ed.innerHTML=parseSafe(nd);hydrate();
@@ -375,7 +386,12 @@ async function pubU(v,html,r){const d=await enc(html),h=h32(html);
   for(let n=0;n<k;n++)pub({t:'u',v,b,k,n,r,h,d:d.slice(n*CHUNK,(n+1)*CHUNK)},'/u/'+b+'/'+n);
   pub({t:'u',v,b,k,r,h})}
 async function push(){const pb=lastBase;lastBase=serialize();lastV=++lamport;lastFrom=myId;
-  lastPush={v:lastV,base:pb,d:diffOf(pb,lastBase)};pubU(lastV,lastBase)}
+  const d=diffOf(pb,lastBase);
+  // a no-op re-push (after a merge) must not wipe the deletion diff, or the next stale state resurrects it
+  if(pb!==lastBase||!lastPush)lastPush={v:lastV,base:pb,d};else lastPush.v=lastV;
+  noteTomb(d,pb);
+  for(const r of [...tomb.keys()])if(cnt(lastBase,r)>cnt(pb,r))tomb.delete(r);
+  pubU(lastV,lastBase)}
 function save(){clearTimeout(sv);sv=setTimeout(async()=>{try{localStorage.setItem(topic,await enc(serialize()));localStorage.setItem(topic+'/ts',Date.now())}catch(_){}},250)}
 function status(m){const n=livePeers(),up=mqs.length>0;
   let s;
