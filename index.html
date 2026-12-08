@@ -280,8 +280,14 @@ function diffOf(base,cur){let p=0;const bl=base.length,cl=cur.length;
   return{p,s,mid:cur.slice(p,cl-s)}}
 
 function merge3(B,d,t,me,remote){
+  const myRegion=B.slice(d.p,B.length-d.s);
+  if(d.mid===''&&myRegion){
+    // we deleted myRegion; a stale/concurrent peer state may still carry it. deletion wins so cut
+    // text does not resurrect (the "cut it twice" bug). strip it wherever it survives in their state.
+    return t.includes(myRegion)?t.replace(myRegion,''):t;
+  }
   if(t.slice(0,d.p)!==B.slice(0,d.p)||t.slice(t.length-d.s)!==B.slice(B.length-d.s))return null;
-  const theirMid=t.slice(d.p,t.length-d.s),myRegion=B.slice(d.p,B.length-d.s);
+  const theirMid=t.slice(d.p,t.length-d.s);
   if(theirMid===myRegion)return t.slice(0,d.p)+d.mid+t.slice(t.length-d.s);
   if(myRegion===''&&d.mid){
     // their window already contains our insertion anywhere (they applied our push, then edited
