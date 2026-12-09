@@ -78,7 +78,7 @@ button:hover{background:var(--ac2)}
 <script>
 const $=i=>document.getElementById(i),TE=new TextEncoder(),TD=new TextDecoder(),ed=$('ed');
 let key,topic,pt,sv,peers=new Map(),mqs=[],seq=0,blobs=new Map(),asm=new Map();
-let lamport=0,lastV=0,lastFrom='',lastBase='',lastPush=null,lastCU=null;
+let lamport=0,lastV=0,lastFrom='',lastBase='',lastPush=null,lastCU=null,pendingDel=false;
 let clients=new Set(),gatei,hbi,dogi,down=0;
 const myId='lp-'+Math.random().toString(16).slice(2,10);
 const seen=new Set();
@@ -366,7 +366,7 @@ ed.addEventListener('paste',e=>{
   let ok=false;try{ok=document.execCommand('insertText',false,t)}catch(_){}
   if(!ok){insertAtCaret(document.createTextNode(t));ed.dispatchEvent(new Event('input'))}
 });
-ed.addEventListener('input',()=>{meta();save();clearTimeout(pt);pt=setTimeout(push,120)});
+ed.addEventListener('input',e=>{meta();save();if(e.inputType&&e.inputType.indexOf('delete')===0)pendingDel=true;clearTimeout(pt);pt=setTimeout(push,120)});
 ed.addEventListener('keydown',e=>{if(e.key==='Tab'){e.preventDefault();insertAtCaret(document.createTextNode('  '));ed.dispatchEvent(new Event('input'))}});
 async function pubU(v,html,r){const d=await enc(html),h=h32(html);
   if(d.length<=CHUNK){pub({t:'u',v,d,r,h});return}
@@ -375,10 +375,15 @@ async function pubU(v,html,r){const d=await enc(html),h=h32(html);
   for(let n=0;n<k;n++)pub({t:'u',v,b,k,n,r,h,d:d.slice(n*CHUNK,(n+1)*CHUNK)},'/u/'+b+'/'+n);
   pub({t:'u',v,b,k,r,h})}
 async function push(){const pb=lastBase;lastBase=serialize();const d=diffOf(pb,lastBase);
-  // a pure deletion jumps the lamport clock ahead so stale peer states (QoS0 loss + hi/hb/reconnect
-  // re-pushes) fall below lastV and are dropped instead of resurrecting the cut text. the delete becomes
-  // authoritative and converges without the strip/re-insert ping-pong a tombstone caused.
-  if(d.mid===''&&pb.length>lastBase.length)lamport=Math.max(lamport,lastV)+1000000;
+  // jump the lamport clock on any net text deletion so stale peer states (QoS0 loss + hi/hb/reconnect
+  // re-pushes) fall below lastV and are dropped instead of resurrecting the cut text. measured by TEXT
+  // length, not raw HTML: a cut that leaves a <br>/empty-block placeholder is not a pure string deletion
+  // (diff mid='<br>') but is still a deletion. converges with no strip/re-insert ping-pong.
+  const tl=s=>new DOMParser().parseFromString(s,'text/html').body.textContent.length;
+  // pendingDel captures the user's cut/delete intent (inputType deleteByCut/deleteContent*) even when the
+  // edit merges into a no-op push; the text-length check backs up cuts leaving a <br>/empty-block placeholder.
+  if(pendingDel||tl(pb.slice(d.p,pb.length-d.s))>tl(d.mid))lamport=Math.max(lamport,lastV)+1000000;
+  pendingDel=false;
   lastV=++lamport;lastFrom=myId;
   lastPush={v:lastV,base:pb,d};pubU(lastV,lastBase)}
 function save(){clearTimeout(sv);sv=setTimeout(async()=>{try{localStorage.setItem(topic,await enc(serialize()));localStorage.setItem(topic+'/ts',Date.now())}catch(_){}},250)}
