@@ -55,8 +55,7 @@ button:hover{background:var(--ac2)}
 #bar{display:flex;justify-content:space-between;gap:12px;background:var(--bg2);border-top:1px solid var(--bd);color:var(--mut);font-size:12px;padding:4px 12px;white-space:nowrap}
 .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#555;margin-right:6px}
 .dot.on{background:#98c379}
-#lk{position:fixed;top:10px;right:12px;background:none;border:0;color:var(--mut);cursor:pointer;font-size:15px;opacity:.55;width:auto;padding:4px}
-#lk:hover{opacity:1;color:var(--fg)}
+#ver{opacity:.75}
 #im{position:fixed;inset:0;background:rgba(0,0,0,.92);z-index:50;overflow:auto;display:grid;place-items:center;cursor:zoom-out;padding:24px}
 #im img{margin:auto;max-width:none;max-height:none;border-radius:4px;box-shadow:0 8px 40px rgba(0,0,0,.8)}
 </style>
@@ -86,13 +85,12 @@ button:hover{background:var(--ac2)}
     <button id="cl" type="button" style="background:none;border:1px solid var(--bd);color:var(--mut);font-weight:400;margin-top:0">Copy invite link</button>
     <p id="wst" style="font-size:12px;color:var(--mut)"></p>
     <p id="whint" style="font-size:12px;color:#e0af68" hidden>No one yet? Check that they opened the same link or entered the code exactly.</p>
-    <p id="jr" style="margin:12px 0 0;font-size:12px;color:var(--mut);cursor:pointer">Join a different room</p>
+    <button id="jr" type="button" class="ghost" style="color:var(--ac2);border-color:var(--ac);margin-top:14px">Join a different room</button>
   </div>
 </div>
 <div id="app" hidden>
-  <button id="lk" title="lock">&#128274;</button>
   <div id="ed" contenteditable="true" spellcheck="false"></div>
-  <div id="bar"><span id="st">connecting...</span><span id="meta">0 words</span></div>
+  <div id="bar"><span id="st">connecting...</span><span id="meta">0 words</span><span id="ver"></span></div>
 </div>
 <div id="im" hidden><img id="imi" alt=""></div>
 <script>
@@ -102,6 +100,7 @@ let lamport=0,lastV=0,lastFrom='',lastBase='',lastPush=null,lastCU=null,pendingD
 let clients=new Set(),gatei,hbi,dogi,down=0;
 const myId='lp-'+Math.random().toString(16).slice(2,10);
 const seen=new Set();
+const VER='v41';$('ver').textContent=VER;
 const ALLB=['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt','wss://test.mosquitto.org:8081/mqtt'];
 const qb=new URLSearchParams(location.search).get('b');
 const BROKERS=qb&&ALLB.some(u=>u.includes(qb))?ALLB.filter(u=>u.includes(qb)):ALLB;
@@ -497,7 +496,6 @@ $('gen').onclick=async()=>{const k=newCode();$('pw').value=k;const u2=location.o
 $('adv').onclick=()=>{$('name').hidden=!$('name').hidden;if(!$('name').hidden)$('name').focus()};
 $('pw').addEventListener('keydown',e=>{if(e.key==='Enter')unlock()});
 $('name').addEventListener('keydown',e=>{if(e.key==='Enter')unlock()});
-$('lk').onclick=()=>lockdown('Locked.');
 </script>
 </body>
 </html>
