@@ -362,6 +362,11 @@ ed.addEventListener('paste',e=>{
   let t=cd.getData('text/plain');
   if(!t){const h=cd.getData('text/html');if(h)t=new DOMParser().parseFromString(h,'text/html').body.textContent}
   if(!t)return;
+  // huge pastes: execCommand('insertText') builds one DOM node per line and blocks the main thread for
+  // many seconds (the "page unresponsive / Wait" crash on multi-MB files). insert a single text node
+  // instead — the editor's pre-wrap renders the newlines. not undo-tracked, but stable; smaller pastes
+  // keep the undo-safe insertText path below.
+  if(t.length>100000){insertAtCaret(document.createTextNode(t));ed.dispatchEvent(new Event('input'));return}
   // insertText is undo-tracked and fires input natively. manual DOM paste broke the undo stack,
   // so Ctrl+Z after paste-over-selection resurrected the cut/replaced text beside the paste.
   let ok=false;try{ok=document.execCommand('insertText',false,t)}catch(_){}
