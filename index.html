@@ -153,7 +153,7 @@ async function lockdown(msg){
   ed.innerHTML='';meta();
   for(const c of clients)try{c.end(true)}catch(_){}
   clients.clear();mqs=[];peers.clear();key=null;
-  clearInterval(hbi);clearInterval(gatei);clearInterval(dogi);
+  clearInterval(hbi);clearInterval(gatei);clearInterval(dogi);clearTimeout(waitT);
   $('app').hidden=true;$('wait').hidden=true;$('whint').hidden=true;$('lock').hidden=false;
   $('pw').value='';$('err').textContent=msg;$('pw').focus();
 }
@@ -232,9 +232,13 @@ async function onMsg(pl){
 }
 
 function livePeers(){const now=Date.now();for(const[id,ts]of peers)if(now-ts>120000)peers.delete(id);return peers.size}
-function gate(){const n=livePeers();status();if(n>0)showApp();else showWait()}
+let waitT;
+function gate(){const n=livePeers();status();
+  // grace period: a transient peer blip (e.g. a bye while a huge paste is in flight) must not instantly
+  // kick the user back to the lobby. only show wait if the peer stays gone; cancel the moment it returns.
+  if(n>0){clearTimeout(waitT);showApp()}else{clearTimeout(waitT);waitT=setTimeout(showWait,3000)}}
 function showWait(){$('wait').hidden=false;$('app').hidden=true}
-function showApp(){$('wait').hidden=true;$('app').hidden=false;ed.focus()}
+function showApp(){const was=$('app').hidden;$('wait').hidden=true;$('app').hidden=false;if(was)ed.focus()}
 
 function sanitize(root){
   for(const ch of [...root.childNodes]){
@@ -378,7 +382,7 @@ async function pubU(v,html,r){const d=await enc(html),h=h32(html);
   if(d.length<=CHUNK){pub({t:'u',v,d,r,h});return}
   const b=Math.random().toString(36).slice(2,14),k=Math.ceil(d.length/CHUNK);
   if(!r)lastCU={b,v,d};
-  for(let n=0;n<k;n++)pub({t:'u',v,b,k,n,r,h,d:d.slice(n*CHUNK,(n+1)*CHUNK)},'/u/'+b+'/'+n);
+  for(let n=0;n<k;n++)await pub({t:'u',v,b,k,n,r,h,d:d.slice(n*CHUNK,(n+1)*CHUNK)},'/u/'+b+'/'+n);
   pub({t:'u',v,b,k,r,h})}
 async function push(){const pb=lastBase;lastBase=serialize();const d=diffOf(pb,lastBase);
   // jump the lamport clock on any net text deletion so stale peer states (QoS0 loss + hi/hb/reconnect
