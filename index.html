@@ -48,7 +48,7 @@ button:hover{background:var(--ac2)}
 </style>
 </head>
 <body>
-<div id="lock">
+<div id="lock" hidden>
   <div class="card">
     <svg class="logo" width="40" height="40" viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><rect x="0.5" y="0.5" width="39" height="39" rx="10" fill="#26262b" stroke="#37373d"/><rect x="11" y="13" width="18" height="2.4" rx="1.2" fill="#7f6df2"/><rect x="11" y="19" width="13" height="2.4" rx="1.2" fill="#7f6df2"/><rect x="11" y="25" width="16" height="2.4" rx="1.2" fill="#7f6df2"/></svg>
     <h1>LivePad</h1>
@@ -104,9 +104,9 @@ async function unlock(){
   let stale=0;
   let pw=$('pw').value.trim();if(/^[a-zA-Z]+(-[a-zA-Z]+)+$/.test(pw))pw=pw.toLowerCase();
   const nm=$('name').value.trim()||'default';
-  if(!pw)return;
-  if(!crypto.subtle){$('err').textContent='Needs HTTPS (or localhost).';return}
-  if(typeof mqtt==='undefined'){$('err').textContent='MQTT lib failed to load.';return}
+  if(!pw){showLock();return}
+  if(!crypto.subtle){showLock();$('err').textContent='Needs HTTPS (or localhost).';return}
+  if(typeof mqtt==='undefined'){showLock();$('err').textContent='MQTT lib failed to load.';return}
   $('err').textContent='';
   keepAwake();
   const km=await crypto.subtle.importKey('raw',TE.encode(pw),'PBKDF2',false,['deriveKey']);
@@ -246,6 +246,7 @@ function gate(){const n=livePeers();status();
   if(n>0){clearTimeout(waitT);showApp()}else{clearTimeout(waitT);waitT=setTimeout(showWait,3000)}}
 function showWait(){$('wait').hidden=false;$('app').hidden=true}
 function showApp(){const was=$('app').hidden;$('wait').hidden=true;$('app').hidden=false;if(was)ed.focus()}
+function showLock(){$('app').hidden=true;$('wait').hidden=true;$('lock').hidden=false}
 
 function sanitize(root){
   for(const ch of [...root.childNodes]){
@@ -440,6 +441,9 @@ const hp=new URLSearchParams(location.hash.slice(1));
 if(hp.get('n'))$('name').value=hp.get('n');
 if(hp.get('pw'))$('pw').value=hp.get('pw');
 if(!$('pw').value)$('pw').value=newCode();
+// zero-click: show the lobby immediately so the lock card never flashes on load; it appears only for
+// manual entry (join a different room / lock) or an unlock error.
+$('wcode').textContent=$('pw').value;$('lock').hidden=true;$('wait').hidden=false;status();
 unlock();
 $('cl').onclick=async()=>{try{await navigator.clipboard.writeText(location.href);$('cl').textContent='Link copied'}catch(_){}};
 $('jr').onclick=()=>{lockdown('');if(!hp.get('pw'))$('pw').value=''};
