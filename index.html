@@ -224,7 +224,7 @@ async function onMsg(pl){
       const focused=document.activeElement===ed,pos=focused?caretPos():0,sc=ed.scrollTop;
       ed.innerHTML=parseSafe(nd);hydrate();
       if(focused)try{setCaret(Math.min(pos,ed.textContent.length))}catch(_){}
-      ed.scrollTop=sc;meta();
+      ed.scrollTop=sc;metaSoon();
     }
     lastV=v;lastFrom=m.from;lastBase=serialize();save();
     if(nd!==t){clearTimeout(pt);pt=setTimeout(push,80)}
@@ -261,6 +261,7 @@ function parseSafe(t){
 }
 
 function serialize(){
+  if(!ed.querySelector('img'))return ed.innerHTML;
   const c=ed.cloneNode(true);
   c.querySelectorAll('img').forEach(im=>{im.removeAttribute('src');im.removeAttribute('alt')});
   return c.innerHTML;
@@ -366,7 +367,7 @@ ed.addEventListener('paste',e=>{
   let ok=false;try{ok=document.execCommand('insertText',false,t)}catch(_){}
   if(!ok){insertAtCaret(document.createTextNode(t));ed.dispatchEvent(new Event('input'))}
 });
-ed.addEventListener('input',e=>{meta();save();if(e.inputType&&e.inputType.indexOf('delete')===0)pendingDel=true;clearTimeout(pt);pt=setTimeout(push,120)});
+ed.addEventListener('input',e=>{metaSoon();save();if(e.inputType&&e.inputType.indexOf('delete')===0)pendingDel=true;clearTimeout(pt);pt=setTimeout(push,120)});
 ed.addEventListener('keydown',e=>{if(e.key==='Tab'){e.preventDefault();insertAtCaret(document.createTextNode('  '));ed.dispatchEvent(new Event('input'))}});
 async function pubU(v,html,r){const d=await enc(html),h=h32(html);
   if(d.length<=CHUNK){pub({t:'u',v,d,r,h});return}
@@ -382,7 +383,8 @@ async function push(){const pb=lastBase;lastBase=serialize();const d=diffOf(pb,l
   const tl=s=>new DOMParser().parseFromString(s,'text/html').body.textContent.length;
   // pendingDel captures the user's cut/delete intent (inputType deleteByCut/deleteContent*) even when the
   // edit merges into a no-op push; the text-length check backs up cuts leaving a <br>/empty-block placeholder.
-  if(pendingDel||tl(pb.slice(d.p,pb.length-d.s))>tl(d.mid))lamport=Math.max(lamport,lastV)+1000000;
+  const rem=pb.slice(d.p,pb.length-d.s);
+  if(pendingDel||(rem&&tl(rem)>tl(d.mid)))lamport=Math.max(lamport,lastV)+1000000;
   pendingDel=false;
   lastV=++lamport;lastFrom=myId;
   lastPush={v:lastV,base:pb,d};pubU(lastV,lastBase)}
@@ -395,7 +397,16 @@ function status(m){const n=livePeers(),up=mqs.length>0;
   else s='Connected · waiting for peer';
   $('st').innerHTML=`<span class="dot ${up&&n?'on':''}"></span>${s}`;
   $('wst').textContent=s}
-function meta(){const v=(ed.innerText||'').trim(),w=v?v.split(/\s+/).length:0;$('meta').textContent=`${w} word${w===1?'':'s'}`}
+function meta(){let w=0,inW=false;
+  const scan=s=>{for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);
+    if(c===32||c===9||c===10||c===13||c===12||c===160)inW=false;else if(!inW){w++;inW=true}}};
+  const walk=node=>{const cs=node.childNodes;for(let i=0;i<cs.length;i++){const ch=cs[i];
+    if(ch.nodeType===3)scan(ch.data);
+    else if(ch.nodeType===1){const t=ch.tagName;
+      if(t==='BR')inW=false;else if(t==='DIV'||t==='P'){inW=false;walk(ch);inW=false}else if(t!=='IMG')walk(ch)}}};
+  walk(ed);
+  $('meta').textContent=`${w} word${w===1?'':'s'}`}
+let mt;function metaSoon(){clearTimeout(mt);mt=setTimeout(meta,120)}
 ed.addEventListener('mousedown',e=>{if(e.target.tagName==='IMG')e.preventDefault()});
 ed.addEventListener('click',e=>{
   const t=e.target;
